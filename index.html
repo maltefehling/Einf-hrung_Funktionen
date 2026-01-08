@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Fehling">
+    <title>Funktionen-Quiz: Die eindeutige Zuordnung</title>
+    
+    <!-- Tailwind CSS für das Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- MathJax Konfiguration für mathematische Formeln -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .progress-bar {
+            transition: width 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start p-4 md:p-8">
+
+    <div class="glass-card max-w-3xl w-full rounded-2xl shadow-2xl p-6 md:p-10 overflow-hidden relative my-4">
+        <!-- Fortschrittsbalken -->
+        <div class="absolute top-0 left-0 w-full h-2 bg-gray-100">
+            <div id="progress" class="progress-bar h-full bg-blue-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen">
+            <div class="flex justify-between items-center mb-6">
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-600 px-3 py-1 bg-blue-50 rounded-full">
+                    Mathematik Quiz
+                </span>
+                <span id="question-counter" class="text-sm font-medium text-gray-500">
+                    Frage 1 von 8
+                </span>
+            </div>
+
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-8 leading-tight" id="question-text">
+                Lade Frage...
+            </h1>
+
+            <div id="options-container" class="grid gap-4 mb-8">
+                <!-- Optionen -->
+            </div>
+
+            <div id="feedback-container" class="hidden transform transition-all duration-300 translate-y-4 opacity-0">
+                <div id="feedback-box" class="p-4 rounded-xl border-l-4 mb-6">
+                    <p id="feedback-text" class="text-sm md:text-base font-medium"></p>
+                </div>
+                <button id="next-btn" class="w-full bg-gray-900 hover:bg-black text-white font-bold py-4 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2">
+                    Nächste Frage
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Resultat-Bildschirm -->
+        <div id="result-screen" class="hidden py-4">
+            <div class="text-center mb-10">
+                <div class="mb-4 inline-flex items-center justify-center w-16 h-16 bg-blue-100 text-blue-600 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">Quiz beendet!</h2>
+                <div class="text-5xl font-black text-blue-600 my-4">
+                    <span id="final-score">0</span><span class="text-gray-300 text-3xl">/</span><span id="total-questions" class="text-gray-400 text-3xl">8</span>
+                </div>
+                <p id="result-message" class="text-lg font-medium text-gray-700 mb-6"></p>
+                
+                <button onclick="restartQuiz()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2 px-6 rounded-lg transition-all mb-4">
+                    Quiz neu starten
+                </button>
+            </div>
+
+            <!-- Screenshot-Übersicht -->
+            <div id="screenshot-area" class="mt-8 bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                <div class="bg-gray-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="font-bold text-gray-800">Übersicht: Fragen & Lösungen</h3>
+                    <span class="text-xs text-gray-400 font-medium italic">Autor: Fehling</span>
+                </div>
+                <div id="overview-content" class="divide-y divide-gray-100">
+                    <!-- Inhalt -->
+                </div>
+            </div>
+            
+            <p class="text-center text-xs text-gray-400 mt-6 italic">© 2026 Fehling • Optimiert für iPad Screenshots</p>
+        </div>
+    </div>
+
+    <!-- Footer für GitHub Sichtbarkeit -->
+    <footer class="mt-4 text-gray-500 text-sm">
+        Entwickelt von <span class="font-semibold text-gray-700">Fehling</span>
+    </footer>
+
+    <script>
+        const quizData = [
+            {
+                q: "Was passiert ganz allgemein bei einer Funktion?",
+                a: [
+                    { text: "Elemente aus zwei Mengen werden einander beliebig vermischt.", correct: false },
+                    { text: "Einem Ausgangswert $x$ aus einer Menge wird ein zugeordneter Wert $y$ aus einer anderen Menge zugeteilt.", correct: true },
+                    { text: "Zwei Mengen werden einfach nur mathematisch addiert.", correct: false }
+                ],
+                feedback: "Richtig! Eine Funktion ist eine Vorschrift, die jedem Element einer Ausgangsmenge ein Element einer Zielmenge zuordnet."
+            },
+            {
+                q: "Was ist die Grundbedingung für eine Funktion?",
+                a: [
+                    { text: "Jedem Ausgangswert $x$ wird mindestens ein zugeordneter Wert $y$ zugeordnet.", correct: false },
+                    { text: "Jedem Ausgangswert $x$ wird genau ein zugeordneter Wert $y$ zugeordnet.", correct: true },
+                    { text: "Jedem zugeordneten Wert $y$ wird genau ein Ausgangswert $x$ zugeordnet.", correct: false }
+                ],
+                feedback: "Genau! Das Stichwort ist 'Eindeutigkeit'. Ein Ausgangswert $x$ darf keine zwei Partner haben."
+            },
+            {
+                q: "Ein Wort (Ausgangswert $x$) wird der Anzahl seiner Buchstaben (zugeordneter Wert $y$) zugeordnet. Beispiel: 'Haus' $\\rightarrow$ 4 und 'Baum' $\\rightarrow$ 4. Ist das eine Funktion?",
+                a: [
+                    { text: "Ja, weil jedes Wort $x$ trotzdem nur genau eine bestimmte Anzahl an Buchstaben $y$ hat.", correct: true },
+                    { text: "Nein, weil der zugeordnete Wert $y = 4$ bei zwei verschiedenen Wörtern vorkommt.", correct: false }
+                ],
+                feedback: "Richtig! Es ist eine Funktion, da jedes Wort eindeutig eine Länge hat. Dass zwei Wörter die gleiche Länge haben können, stört die Funktionseigenschaft nicht."
+            },
+            {
+                q: "Eine Zuordnung ordnet einer Person (Ausgangswert $x$) ihre Handynummern (zugeordnete Werte $y$) zu. Ist das eine Funktion?",
+                a: [
+                    { text: "Ja, jede Person hat Nummern.", correct: false },
+                    { text: "Nein, da ein Ausgangswert $x$ mehrere zugeordnete Werte $y$ haben kann.", correct: true }
+                ],
+                feedback: "Korrekt. Sobald ein Ausgangswert $x$ zwei zugeordnete Werte $y$ hat, ist es keine Funktion mehr."
+            },
+            {
+                q: "Wie nennt man einen einzelnen Wert aus der Menge der blauen Kärtchen?",
+                a: [
+                    { text: "Zugeordneter Wert $y$", correct: false },
+                    { text: "Ausgangswert $x$", correct: true },
+                    { text: "Funktionswert", correct: false }
+                ],
+                feedback: "Genau. Die Menge aller Ausgangswerte $x$ bildet die Definitionsmenge."
+            },
+            {
+                q: "Wie nennt man die mathematische Rechenregel oder Formel, die festlegt, wie ein Ausgangswert $x$ seinen zugeordneten Wert $y$ berechnet?",
+                a: [
+                    { text: "Wertetabelle", correct: false },
+                    { text: "Funktionsgleichung", correct: true },
+                    { text: "Koordinatensystem", correct: false }
+                ],
+                feedback: "Ausgezeichnet! Die Funktionsgleichung (z. B. $y = 5 \\cdot x$) ist das 'Gesetz', nach dem jeder Partner gefunden wird."
+            },
+            {
+                q: "Woran erkennt man eine proportionale Zuordnung (ein spezieller Typ von Funktion)?",
+                a: [
+                    { text: "Der zugeordnete Wert $y$ ist immer kleiner als der Ausgangswert $x$.", correct: false },
+                    { text: "Wenn man den Ausgangswert $x$ verdoppelt, verdoppelt sich auch der zugeordnete Wert $y$.", correct: true },
+                    { text: "Der Ausgangswert $x$ und der zugeordnete Wert $y$ ergeben zusammen immer 100.", correct: false }
+                ],
+                feedback: "Genau! Das ist das Kennzeichen der Proportionalität: 'Je mehr desto mehr' im gleichen Verhältnis (z. B. Verdopplung von $x$ führt zur Verdopplung von $y$)."
+            },
+            {
+                q: "Welche Funktionsgleichung passt zum Füllvorgang ($10\\,\\text{ml}$ pro Sekunde)?",
+                a: [
+                    { text: "$y = x + 10$", correct: false },
+                    { text: "$y = 10 : x$", correct: false },
+                    { text: "$y = 10 \\cdot x$", correct: true }
+                ],
+                feedback: "Stimmt! Da es sich um eine proportionale Zuordnung handelt, wächst der zugeordnete Wert $y$ gleichmäßig mit dem Ausgangswert $x$."
+            }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        const questionText = document.getElementById("question-text");
+        const optionsContainer = document.getElementById("options-container");
+        const feedbackContainer = document.getElementById("feedback-container");
+        const feedbackBox = document.getElementById("feedback-box");
+        const feedbackText = document.getElementById("feedback-text");
+        const nextBtn = document.getElementById("next-btn");
+        const progress = document.getElementById("progress");
+        const counter = document.getElementById("question-counter");
+        const quizScreen = document.getElementById("quiz-screen");
+        const resultScreen = document.getElementById("result-screen");
+        const overviewContent = document.getElementById("overview-content");
+
+        function loadQuestion() {
+            isAnswered = false;
+            const q = quizData[currentIdx];
+            
+            questionText.innerHTML = q.q;
+            counter.innerText = `Frage ${currentIdx + 1} von ${quizData.length}`;
+            progress.style.width = `${(currentIdx / quizData.length) * 100}%`;
+            
+            optionsContainer.innerHTML = "";
+            feedbackContainer.classList.add("hidden");
+            feedbackContainer.style.opacity = "0";
+            feedbackContainer.style.transform = "translateY(1rem)";
+
+            q.a.forEach((ans, idx) => {
+                const btn = document.createElement("button");
+                btn.innerHTML = ans.text;
+                btn.className = "option-btn w-full text-left p-4 rounded-xl border-2 border-gray-100 bg-gray-50 hover:bg-white hover:border-blue-300 font-medium text-gray-700 transition-all";
+                btn.onclick = () => checkAnswer(btn, ans.correct, q.feedback);
+                optionsContainer.appendChild(btn);
+            });
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        function checkAnswer(selectedBtn, isCorrect, feedback) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const btns = optionsContainer.querySelectorAll(".option-btn");
+            btns.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.replace("hover:bg-white", "opacity-60");
+            });
+
+            if (isCorrect) {
+                selectedBtn.classList.remove("opacity-60", "border-gray-100", "bg-gray-50");
+                selectedBtn.classList.add("border-green-500", "bg-green-50", "text-green-800", "opacity-100");
+                feedbackBox.className = "p-4 rounded-xl border-l-4 mb-6 bg-green-50 border-green-500 text-green-700";
+                score++;
+            } else {
+                selectedBtn.classList.remove("opacity-60", "border-gray-100", "bg-gray-50");
+                selectedBtn.classList.add("border-red-500", "bg-red-50", "text-red-800", "opacity-100");
+                feedbackBox.className = "p-4 rounded-xl border-l-4 mb-6 bg-red-50 border-red-500 text-red-700";
+                
+                const correctIdx = quizData[currentIdx].a.findIndex(a => a.correct);
+                btns[correctIdx].classList.remove("opacity-60");
+                btns[correctIdx].classList.add("border-green-200", "bg-green-50", "text-green-800", "opacity-100");
+            }
+
+            feedbackText.innerHTML = feedback;
+            feedbackContainer.classList.remove("hidden");
+            
+            setTimeout(() => {
+                feedbackContainer.style.opacity = "1";
+                feedbackContainer.style.transform = "translateY(0)";
+                if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
+            }, 10);
+        }
+
+        nextBtn.onclick = () => {
+            currentIdx++;
+            if (currentIdx < quizData.length) {
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        };
+
+        function showResult() {
+            progress.style.width = "100%";
+            quizScreen.classList.add("hidden");
+            resultScreen.classList.remove("hidden");
+            
+            document.getElementById("final-score").innerText = score;
+            document.getElementById("total-questions").innerText = quizData.length;
+            
+            const msg = document.getElementById("result-message");
+            const percentage = (score / quizData.length) * 100;
+            
+            if (percentage === 100) msg.innerText = "Perfekt! Du bist ein Profi in Sachen Funktionen! 🏆";
+            else if (percentage >= 80) msg.innerText = "Super Leistung! Fast alles richtig. 🌟";
+            else if (percentage >= 60) msg.innerText = "Gut gemacht! Du hast die Grundlagen verstanden. 👍";
+            else msg.innerText = "Nicht verzagen! Schau dir das Prinzip der Eindeutigkeit noch einmal an. 💪";
+
+            buildOverview();
+        }
+
+        function buildOverview() {
+            overviewContent.innerHTML = "";
+            quizData.forEach((item, index) => {
+                const correctAns = item.a.find(ans => ans.correct).text;
+                
+                const row = document.createElement("div");
+                row.className = "px-6 py-4 flex flex-col gap-1";
+                row.innerHTML = `
+                    <div class="flex gap-2 items-start">
+                        <span class="text-blue-600 font-bold text-sm min-w-[1.5rem]">${index + 1}.</span>
+                        <p class="text-sm font-semibold text-gray-800 leading-snug">${item.q}</p>
+                    </div>
+                    <div class="flex gap-2 items-center pl-8 mt-1">
+                        <svg class="w-4 h-4 text-green-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                        </svg>
+                        <p class="text-sm text-gray-600 italic">${correctAns}</p>
+                    </div>
+                `;
+                overviewContent.appendChild(row);
+            });
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        function restartQuiz() {
+            currentIdx = 0;
+            score = 0;
+            resultScreen.classList.add("hidden");
+            quizScreen.classList.remove("hidden");
+            loadQuestion();
+        }
+
+        window.onload = loadQuestion;
+    </script>
+
+</body>
+</html>
